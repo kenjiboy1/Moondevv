@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Check, Crown, ExternalLink, LogOut, Wrench, X } from 'lucide-react';
+import { Copy, Check, Crown, LogOut, Wrench, X } from 'lucide-react';
 import { DiscordUserProfile } from '../types/moondev';
-
-const DISCORD_BOT_INVITE_URL =
-  'https://discord.com/oauth2/authorize?client_id=1546620903151116348&permissions=8&integration_type=0&scope=bot';
 
 interface AccountModalProps {
   open: boolean;
@@ -201,19 +198,7 @@ export function AccountModal({
             )}
 
             <div className="mt-5 flex items-center justify-between border-t border-[#232329] pt-4">
-              {user.isOwner ? (
-                <a
-                  href={DISCORD_BOT_INVITE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA] transition-colors hover:text-[#F4F4F5]"
-                >
-                  <span>Discord bot koppelen</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              ) : (
-                <span className="text-xs text-[#71717A]">Verbonden via Discord</span>
-              )}
+              <span className="text-xs text-[#71717A]">Verbonden via Discord</span>
               <button
                 type="button"
                 onClick={handleLogout}
