@@ -11,6 +11,19 @@ export function getDiscountedPrice(price: number): number {
   return Math.round(price * (1 - CHRISTMAS_SALE.percent / 100) * 100) / 100;
 }
 
+export function getProductSalePrice(price: number, salePriceOverride?: number): number {
+  if (!CHRISTMAS_SALE.enabled || price <= 0) return price;
+  if (
+    typeof salePriceOverride === 'number' &&
+    Number.isFinite(salePriceOverride) &&
+    salePriceOverride >= 0 &&
+    salePriceOverride < price
+  ) {
+    return salePriceOverride;
+  }
+  return getDiscountedPrice(price);
+}
+
 export function formatEur(value: number): string {
   return value === 0 ? 'Gratis' : `€ ${value.toFixed(2).replace('.', ',')}`;
 }

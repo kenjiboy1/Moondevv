@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Copy, ShoppingCart, Trash2, X } from 'lucide-react';
 import { CartItem, LicenseType, PageRoute, ScriptProduct } from '../types/moondev';
-import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
+import { CHRISTMAS_SALE, formatEur, getProductSalePrice } from '../utils/christmasSale';
 
 interface CartDrawerProps {
   open: boolean;
@@ -33,13 +33,18 @@ export function CartDrawer({
       const script = products.find((s) => s.id === item.scriptId);
       if (!script) return null;
       const basePrice =
-        item.license === 'opensource' ? script.priceOpenSource : script.priceEscrow;
-      const unitPrice = getDiscountedPrice(basePrice);
-      return { item, script, basePrice, unitPrice };
+        !script.singlePrice && item.license === 'opensource'
+          ? script.priceOpenSource
+          : script.priceEscrow;
+      const unitPrice = getProductSalePrice(basePrice, script.salePrice);
+      const hasCustomSalePrice =
+        typeof script.salePrice === 'number' && script.salePrice < basePrice;
+      return { item, script, basePrice, unitPrice, hasCustomSalePrice };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
   const paidCount = enriched.filter((e) => e.basePrice > 0).length;
+  const hasAnyCustomSalePrice = enriched.some((e) => e.hasCustomSalePrice);
   const originalSubtotal = enriched.reduce((sum, e) => sum + e.basePrice, 0);
   const christmasSubtotal = enriched.reduce((sum, e) => sum + e.unitPrice, 0);
   const christmasSavings = Math.max(0, Math.round((originalSubtotal - christmasSubtotal) * 100) / 100);
@@ -53,19 +58,22 @@ export function CartDrawer({
       '-------------------------------',
       ...enriched.map(({ script, item, unitPrice }) => {
         const isRemake = script.category === 'Remakes';
-        const licenseLabel =
-          item.license === 'opensource'
-            ? isRemake
-              ? 'Unlocked'
-              : 'Open Source'
-            : isRemake
-            ? 'Locked'
-            : 'Escrow';
+        const licenseLabel = script.singlePrice
+          ? 'OG versie'
+          : item.license === 'opensource'
+          ? isRemake
+            ? 'Unlocked'
+            : 'Open Source'
+          : isRemake
+          ? 'Locked'
+          : 'Escrow';
         return `${script.name} (${script.resourceName}) · ${licenseLabel} · ${item.framework} · ${formatEur(unitPrice)}`;
       }),
       '-------------------------------',
       christmasSavings > 0
-        ? `Kerstkorting (${CHRISTMAS_SALE.code} · ${CHRISTMAS_SALE.percent}%): -${formatEur(christmasSavings)}`
+        ? hasAnyCustomSalePrice
+          ? `Kerstkorting (${CHRISTMAS_SALE.code}): -${formatEur(christmasSavings)}`
+          : `Kerstkorting (${CHRISTMAS_SALE.code} · ${CHRISTMAS_SALE.percent}%): -${formatEur(christmasSavings)}`
         : null,
       discountAmount > 0 ? `Bundelkorting (${Math.round(discountRate * 100)}%): -${formatEur(discountAmount)}` : null,
       `Totaal: ${formatEur(total)}`,
@@ -183,30 +191,36 @@ export function CartDrawer({
 
                   {script.priceEscrow > 0 && (
                     <div className="mt-3 flex items-center justify-between gap-3">
-                      <div className="inline-flex rounded-lg bg-[#141418] p-1 border border-[#232329]">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateLicense(script.id, 'escrow')}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                            item.license === 'escrow'
-                              ? 'bg-[#23232c] text-[#F4F4F5]'
-                              : 'text-[#71717A] hover:text-[#D4D4D8]'
-                          }`}
-                        >
-                          {script.category === 'Remakes' ? 'Locked' : 'Escrow'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateLicense(script.id, 'opensource')}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                            item.license === 'opensource'
-                              ? 'bg-[#23232c] text-[#F4F4F5]'
-                              : 'text-[#71717A] hover:text-[#D4D4D8]'
-                          }`}
-                        >
-                          {script.category === 'Remakes' ? 'Unlocked' : 'Open Source'}
-                        </button>
-                      </div>
+                      {script.singlePrice ? (
+                        <span className="rounded-md border border-[#232329] bg-[#141418] px-2.5 py-1 text-xs font-medium text-[#A1A1AA]">
+                          OG versie
+                        </span>
+                      ) : (
+                        <div className="inline-flex rounded-lg bg-[#141418] p-1 border border-[#232329]">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateLicense(script.id, 'escrow')}
+                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                              item.license === 'escrow'
+                                ? 'bg-[#23232c] text-[#F4F4F5]'
+                                : 'text-[#71717A] hover:text-[#D4D4D8]'
+                            }`}
+                          >
+                            {script.category === 'Remakes' ? 'Locked' : 'Escrow'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateLicense(script.id, 'opensource')}
+                            className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                              item.license === 'opensource'
+                                ? 'bg-[#23232c] text-[#F4F4F5]'
+                                : 'text-[#71717A] hover:text-[#D4D4D8]'
+                            }`}
+                          >
+                            {script.category === 'Remakes' ? 'Unlocked' : 'Open Source'}
+                          </button>
+                        </div>
+                      )}
                       <span className="font-mono text-sm font-medium text-[#F4F4F5] tabular-nums">
                         {formatEur(unitPrice)}
                       </span>
@@ -235,7 +249,9 @@ export function CartDrawer({
               {christmasSavings > 0 && (
                 <div className="flex justify-between text-[#86EFAC]">
                   <span>
-                    Kerstkorting ({CHRISTMAS_SALE.code} · {CHRISTMAS_SALE.percent}%)
+                    {hasAnyCustomSalePrice
+                      ? `Kerstkorting (${CHRISTMAS_SALE.code})`
+                      : `Kerstkorting (${CHRISTMAS_SALE.code} · ${CHRISTMAS_SALE.percent}%)`}
                   </span>
                   <span className="font-mono tabular-nums">-{formatEur(christmasSavings)}</span>
                 </div>

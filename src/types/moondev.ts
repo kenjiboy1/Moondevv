@@ -54,6 +54,8 @@ export interface ScriptProduct {
   dependencies: string[];
   priceEscrow: number;
   priceOpenSource: number;
+  singlePrice?: boolean;
+  salePrice?: number;
   featured: boolean;
   updatedAt: string;
   imageUrl?: string;

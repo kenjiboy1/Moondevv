@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Maximize2, Plus, ShoppingCart, X } from 'lucide-react';
 import { Framework, LicenseType, ScriptProduct } from '../types/moondev';
-import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
+import { CHRISTMAS_SALE, formatEur, getProductSalePrice } from '../utils/christmasSale';
 
 interface RemakesPageProps {
   remakes: ScriptProduct[];
@@ -57,14 +57,17 @@ export function RemakesPage({
       ) : (
         <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {remakes.map((product) => {
-            const license = getLicense(product.id);
+            const isSinglePrice = Boolean(product.singlePrice);
+            const license: LicenseType = isSinglePrice ? 'escrow' : getLicense(product.id);
             const isInCart = selectedIds.has(product.id);
             const activeBasePrice =
               license === 'opensource' ? product.priceOpenSource : product.priceEscrow;
-            const activePrice = getDiscountedPrice(activeBasePrice);
-            const hasDiscount = CHRISTMAS_SALE.enabled && activeBasePrice > 0;
-            const lockedPrice = getDiscountedPrice(product.priceEscrow);
-            const unlockedPrice = getDiscountedPrice(product.priceOpenSource);
+            const activePrice = getProductSalePrice(activeBasePrice, product.salePrice);
+            const hasDiscount = CHRISTMAS_SALE.enabled && activePrice < activeBasePrice;
+            const hasCustomSalePrice =
+              typeof product.salePrice === 'number' && product.salePrice < activeBasePrice;
+            const lockedPrice = getProductSalePrice(product.priceEscrow, product.salePrice);
+            const unlockedPrice = getProductSalePrice(product.priceOpenSource, product.salePrice);
 
             return (
               <article
@@ -95,7 +98,9 @@ export function RemakesPage({
                     <p className="font-mono text-[11px] text-[#8E8E98] tabular-nums">
                       {product.category} · {product.version}
                       {hasDiscount && (
-                        <span className="ml-2 text-[#86EFAC]">· {CHRISTMAS_SALE.percent}% kerstkorting</span>
+                        <span className="ml-2 text-[#86EFAC]">
+                          · {hasCustomSalePrice ? 'kerstkorting' : `${CHRISTMAS_SALE.percent}% kerstkorting`}
+                        </span>
                       )}
                     </p>
                     <div className="flex items-baseline gap-2 shrink-0 tabular-nums font-mono">
@@ -119,34 +124,40 @@ export function RemakesPage({
                   </p>
 
                   <div className="mt-5 border-t border-[#23232c] pt-4">
-                    <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#262630] bg-[#0c0c10] p-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLicenses((prev) => ({ ...prev, [product.id]: 'escrow' }))
-                        }
-                        className={`rounded-md py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                          license === 'escrow'
-                            ? 'bg-[#262633] text-[#F4F4F5]'
-                            : 'text-[#8E8E98] hover:text-[#E4E4E7]'
-                        }`}
-                      >
-                        Locked · {formatEur(lockedPrice)}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLicenses((prev) => ({ ...prev, [product.id]: 'opensource' }))
-                        }
-                        className={`rounded-md py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                          license === 'opensource'
-                            ? 'bg-[#262633] text-[#F4F4F5]'
-                            : 'text-[#8E8E98] hover:text-[#E4E4E7]'
-                        }`}
-                      >
-                        Unlocked · {formatEur(unlockedPrice)}
-                      </button>
-                    </div>
+                    {isSinglePrice ? (
+                      <div className="flex h-[38px] items-center justify-center rounded-lg border border-[#262630] bg-[#0c0c10] px-3 text-xs font-medium text-[#A1A1AA]">
+                        Originele OG versie · Vaste prijs
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1 rounded-lg border border-[#262630] bg-[#0c0c10] p-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLicenses((prev) => ({ ...prev, [product.id]: 'escrow' }))
+                          }
+                          className={`rounded-md py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                            license === 'escrow'
+                              ? 'bg-[#262633] text-[#F4F4F5]'
+                              : 'text-[#8E8E98] hover:text-[#E4E4E7]'
+                          }`}
+                        >
+                          Locked · {formatEur(lockedPrice)}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLicenses((prev) => ({ ...prev, [product.id]: 'opensource' }))
+                          }
+                          className={`rounded-md py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                            license === 'opensource'
+                              ? 'bg-[#262633] text-[#F4F4F5]'
+                              : 'text-[#8E8E98] hover:text-[#E4E4E7]'
+                          }`}
+                        >
+                          Unlocked · {formatEur(unlockedPrice)}
+                        </button>
+                      </div>
+                    )}
 
                     <button
                       type="button"

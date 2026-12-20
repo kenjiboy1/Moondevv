@@ -292,38 +292,35 @@ export default function App() {
           className={`h-full w-full object-cover object-center transition-opacity duration-300 ${bgImageClass}`}
         />
         <div className={`absolute inset-0 transition-colors duration-300 ${scrimClass}`} />
-        {/* Subtle winter pine & crimson holiday ambient glow */}
-        <div
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(185,28,28,0.12),transparent_48%),radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.10),transparent_48%)]"
-          aria-hidden="true"
-        />
       </div>
 
       {/* Animated snowfall layer */}
       <Snowfall enabled={snowEnabled} />
 
       <div className="relative z-10 flex min-h-screen flex-col">
-        {xmasBannerOpen && (
-          <ChristmasBanner
+        <div className="sticky top-0 z-40">
+          {xmasBannerOpen && (
+            <ChristmasBanner
+              onNavigate={navigate}
+              onDismiss={() => {
+                setXmasBannerOpen(false);
+                try {
+                  window.sessionStorage.setItem(XMAS_DISMISS_KEY, '1');
+                } catch {
+                  // Ignore sessionStorage error
+                }
+              }}
+            />
+          )}
+          <Navbar
+            route={route}
+            cartCount={cart.length}
+            user={authUser}
             onNavigate={navigate}
-            onDismiss={() => {
-              setXmasBannerOpen(false);
-              try {
-                window.sessionStorage.setItem(XMAS_DISMISS_KEY, '1');
-              } catch {
-                // Ignore sessionStorage error
-              }
-            }}
+            onOpenCart={() => setCartOpen(true)}
+            onOpenAccount={() => setAccountOpen(true)}
           />
-        )}
-        <Navbar
-          route={route}
-          cartCount={cart.length}
-          user={authUser}
-          onNavigate={navigate}
-          onOpenCart={() => setCartOpen(true)}
-          onOpenAccount={() => setAccountOpen(true)}
-        />
+        </div>
 
         <main className="flex-1">
           {route === 'home' && (

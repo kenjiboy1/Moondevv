@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 interface Flake {
   x: number;
   y: number;
-  r: number;
+  size: number;
   speedY: number;
   driftAmp: number;
   driftSpeed: number;
@@ -18,7 +18,7 @@ export function Snowfall({ enabled = true }: { enabled?: boolean }) {
     if (!enabled) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
     const prefersReduced =
@@ -26,70 +26,111 @@ export function Snowfall({ enabled = true }: { enabled?: boolean }) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Pre-render one crisp soft-glow snowflake sprite for ultra-fast GPU blitting
+    const spriteSize = 24;
+    const sprite = document.createElement('canvas');
+    sprite.width = spriteSize;
+    sprite.height = spriteSize;
+    const sctx = sprite.getContext('2d');
+    if (sctx) {
+      const grad = sctx.createRadialGradient(
+        spriteSize / 2,
+        spriteSize / 2,
+        0,
+        spriteSize / 2,
+        spriteSize / 2,
+        spriteSize / 2
+      );
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.45, 'rgba(240, 240, 255, 0.78)');
+      grad.addColorStop(1, 'rgba(240, 240, 255, 0)');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, spriteSize, spriteSize);
+    }
 
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let width = 0;
+    let height = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    const resize = (force = false) => {
+      const nextW = document.documentElement.clientWidth || window.innerWidth;
+      const nextH = window.innerHeight;
+      if (!force && Math.abs(nextW - width) < 4 && Math.abs(nextH - height) < 4) {
+        return;
+      }
+      width = nextW;
+      height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    resize();
+    resize(true);
 
-    const count = Math.max(45, Math.min(95, Math.floor(width / 18)));
+    const count = Math.max(42, Math.min(82, Math.floor(width / 20)));
     const flakes: Flake[] = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: 0.9 + Math.random() * 2.4,
-      speedY: 18 + Math.random() * 32,
+      size: 4 + Math.random() * 8.5,
+      speedY: 22 + Math.random() * 34,
       driftAmp: 12 + Math.random() * 26,
-      driftSpeed: 0.35 + Math.random() * 0.55,
+      driftSpeed: 0.38 + Math.random() * 0.55,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.25 + Math.random() * 0.55,
+      alpha: 0.32 + Math.random() * 0.55,
     }));
 
     let rafId = 0;
     let lastTime = performance.now();
+    let hidden = document.hidden;
+
+    const onVisibility = () => {
+      hidden = document.hidden;
+      if (!hidden) lastTime = performance.now();
+    };
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      const t = now / 1000;
+      if (!hidden) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        const t = now * 0.001;
 
-      ctx.clearRect(0, 0, width, height);
+        ctx.clearRect(0, 0, width, height);
 
-      for (let i = 0; i < flakes.length; i++) {
-        const f = flakes[i];
-        f.y += f.speedY * dt;
-        const xDraw = f.x + Math.sin(t * f.driftSpeed + f.phase) * f.driftAmp;
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.speedY * dt;
+          const xDraw = f.x + Math.sin(t * f.driftSpeed + f.phase) * f.driftAmp;
 
-        if (f.y - f.r > height) {
-          f.y = -f.r - 4;
-          f.x = Math.random() * width;
+          if (f.y - f.size > height) {
+            f.y = -f.size;
+            f.x = Math.random() * width;
+          }
+
+          ctx.globalAlpha = f.alpha;
+          ctx.drawImage(sprite, xDraw - f.size / 2, f.y - f.size / 2, f.size, f.size);
         }
-
-        ctx.beginPath();
-        ctx.arc(xDraw, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(244, 244, 255, ${f.alpha})`;
-        ctx.fill();
+        ctx.globalAlpha = 1;
       }
 
       rafId = window.requestAnimationFrame(tick);
     };
 
     rafId = window.requestAnimationFrame(tick);
-    window.addEventListener('resize', resize);
+
+    let resizeTimer: number | undefined;
+    const onResize = () => {
+      if (resizeTimer) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => resize(false), 120);
+    };
+
+    window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      if (resizeTimer) window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [enabled]);
 
@@ -99,7 +140,7 @@ export function Snowfall({ enabled = true }: { enabled?: boolean }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[5]"
+      className="pointer-events-none fixed inset-0 z-[5] h-screen w-screen transform-gpu will-change-transform"
     />
   );
 }
