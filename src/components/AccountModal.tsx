@@ -73,7 +73,7 @@ export function AccountModal({
       const contentType = resp.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         throw new Error(
-          'Upload de nieuwe moondev-cloudflare.zip (met _worker.js) en stel DISCORD_CLIENT_SECRET in bij Cloudflare Pages > Settings > Variables and Secrets.'
+          'Discord login backend is niet actief op deze deployment. Koppel je GitHub-repo in Cloudflare Workers en stel DISCORD_CLIENT_SECRET in als Secret.'
         );
       }
       const data = (await resp.json()) as { url?: string; error?: string };
