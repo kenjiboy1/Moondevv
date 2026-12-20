@@ -1,0 +1,6 @@
+{
+  "name": "MoonDev",
+  "description": "FiveM scripts, server-architectuur op maat, documentatie en systeemstatus door MoonDev.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

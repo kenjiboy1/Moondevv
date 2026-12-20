@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoonDev — FiveM Scripts & Server-Architectuur</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-icon">
+          <img src="logo.png" alt="MoonDev" style="width:22px; height:22px; object-fit:contain;" />
+        </div>
+        <span class="brand-name">MOONDEV</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="scripts.html">Scripts</a>
+        <a href="maatwerk.html">Maatwerk</a>
+        <a href="docs.html">Docs</a>
+        <a href="voorwaarden.html">Terms</a>
+      </nav>
+
+      <div class="nav-right">
+        <a href="docs.html" class="icon-btn" title="Documentatie">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+          </svg>
+        </a>
+
+        <a href="status.html" class="icon-btn" title="Systeemstatus">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </a>
+
+        <a href="https://discord.gg" target="_blank" class="icon-btn" title="Join Discord">
+          <svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
+          </svg>
+        </a>
+
+        <a href="https://discord.gg" target="_blank" class="nav-pill-badge">
+          <span style="color:#A1A1AA;">gg/moondev</span>
+          <span class="badge-accent">
+            <span style="width:7px; height:7px; border-radius:50%; background:#8B5CF6;"></span>
+            1420
+          </span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-line"></span>
+            Software voor FiveM Roleplay
+          </div>
+          <h1 class="hero-title">FiveM scripts en server-architectuur op maat.</h1>
+          <p class="hero-desc">Wij bouwen stabiele Lua- en TypeScript-systemen voor serieuze roleplay-servers. Volledig geoptimaliseerd, gedocumenteerd en direct inzetbaar.</p>
+          <div class="btn-group">
+            <a href="scripts.html" class="btn-primary">Bekijk scripts &rarr;</a>
+            <a href="maatwerk.html" class="btn-secondary">Offerte aanvragen</a>
+          </div>
+          <div class="hero-note">&bull; Ondersteunt ESX, QBCore en Qbox</div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <div class="panel-header">
+              <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+              <div><span style="color:#E4E4E7;">server/garage.lua</span> <span style="color:#52525B; margin-left:10px;">main.lua</span></div>
+              <div style="width:24px;"></div>
+            </div>
+            <div class="code-body">
+<pre><code><span class="tok-fn">RegisterNetEvent</span>(<span class="tok-str">'moondev:garage:parkVehicle'</span>)
+<span class="tok-fn">AddEventHandler</span>(<span class="tok-str">'moondev:garage:parkVehicle'</span>, <span class="tok-kw">function</span>(plate, props)
+    <span class="tok-kw">local</span> src = source
+    <span class="tok-kw">local</span> player = exports[<span class="tok-str">'moondev-core'</span>]:GetPlayer(src)
+    <span class="tok-kw">if not</span> player <span class="tok-kw">then return end</span>
+
+    MySQL.Async.execute(<span class="tok-str">'UPDATE player_vehicles SET state = 1, mods = @mods WHERE plate = @plate'</span>, {
+        [<span class="tok-str">'@mods'</span>] = json.encode(props),
+        [<span class="tok-str">'@plate'</span>] = plate
+    })
+    <span class="tok-fn">TriggerClientEvent</span>(<span class="tok-str">'moondev:notify'</span>, src, <span class="tok-str">'Voertuig geparkeerd'</span>, <span class="tok-str">'success'</span>)
+<span class="tok-kw">end</span>)</code></pre>
+            </div>
+          </div>
+
+          <div class="panel resmon-panel">
+            <div class="resmon-top"><span>Resource Monitor</span><span class="text-green">0.00ms avg</span></div>
+            <div>
+              <div class="resmon-row"><span>moondev-core</span><span class="text-green">0.00ms</span><span class="text-muted">v1.4.2</span></div>
+              <div class="resmon-row"><span>moondev-hud</span><span class="text-green">0.01ms</span><span class="text-muted">v2.1.0</span></div>
+              <div class="resmon-row"><span>moondev-garage</span><span class="text-green">0.00ms</span><span class="text-muted">v1.1.5</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Uitgelichte scripts</h2>
+            <p class="section-sub">Direct inzetbare systemen voor jouw server</p>
+          </div>
+          <a href="scripts.html" class="link-purple">Alle scripts bekijken &rarr;</a>
+        </div>
+
+        <div class="cards-grid">
+          <a href="script-detail.html" class="card">
+            <div><h3>Advanced Garage</h3><p>Geavanceerd garagesysteem met schadebehoud, impound, valet en custom keyfobs.</p></div>
+            <div class="card-tags"><span class="tag-green">0.00ms</span><span class="tag-dark">QBCore / ESX</span></div>
+          </a>
+          <a href="script-detail.html" class="card">
+            <div><h3>Multi-Character</h3><p>Responsieve NUI karakterselectie met custom spawnpoints, animaties en slots.</p></div>
+            <div class="card-tags"><span class="tag-green">0.01ms</span><span class="tag-dark">Qbox / ESX</span></div>
+          </a>
+          <a href="script-detail.html" class="card">
+            <div><h3>Tactical HUD</h3><p>Modulaire status- en voertuig-HUD met ingebouwde radio, kompas en gordel.</p></div>
+            <div class="card-tags"><span class="tag-green">0.00ms</span><span class="tag-dark">Standalone</span></div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>&copy; 2026 MoonDev Development. Niet gelieerd aan Rockstar Games of Cfx.re.</span>
+      <div class="footer-links">
+        <a href="voorwaarden.html">Algemene voorwaarden</a>
+        <a href="https://discord.gg">Discord</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,295 @@
+import { useState } from 'react';
+import { ArrowRight, Check, Copy, ShoppingCart, Trash2, X } from 'lucide-react';
+import { CartItem, LicenseType, PageRoute, ScriptProduct } from '../types/moondev';
+
+interface CartDrawerProps {
+  open: boolean;
+  items: CartItem[];
+  products: ScriptProduct[];
+  onClose: () => void;
+  onUpdateLicense: (scriptId: string, license: LicenseType) => void;
+  onRemove: (scriptId: string) => void;
+  onClear: () => void;
+  onNavigate: (route: PageRoute, slug?: string) => void;
+}
+
+function formatEur(value: number) {
+  return value === 0
+    ? 'Gratis'
+    : `€ ${value.toFixed(2).replace('.', ',')}`;
+}
+
+export function CartDrawer({
+  open,
+  items,
+  products,
+  onClose,
+  onUpdateLicense,
+  onRemove,
+  onClear,
+  onNavigate,
+}: CartDrawerProps) {
+  const [copiedOrder, setCopiedOrder] = useState(false);
+
+  if (!open) return null;
+
+  const enriched = items
+    .map((item) => {
+      const script = products.find((s) => s.id === item.scriptId);
+      if (!script) return null;
+      const unitPrice =
+        item.license === 'opensource' ? script.priceOpenSource : script.priceEscrow;
+      return { item, script, unitPrice };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+  const paidCount = enriched.filter((e) => e.unitPrice > 0).length;
+  const subtotal = enriched.reduce((sum, e) => sum + e.unitPrice, 0);
+  const discountRate = paidCount >= 3 ? 0.15 : paidCount === 2 ? 0.1 : 0;
+  const discountAmount = subtotal * discountRate;
+  const total = subtotal - discountAmount;
+
+  const handleCopySummary = async () => {
+    const lines = [
+      'MoonDev Winkelwagen — Overzicht',
+      '-------------------------------',
+      ...enriched.map(({ script, item, unitPrice }) => {
+        const isRemake = script.category === 'Remakes';
+        const licenseLabel =
+          item.license === 'opensource'
+            ? isRemake
+              ? 'Unlocked'
+              : 'Open Source'
+            : isRemake
+            ? 'Locked'
+            : 'Escrow';
+        return `${script.name} (${script.resourceName}) · ${licenseLabel} · ${item.framework} · ${formatEur(unitPrice)}`;
+      }),
+      '-------------------------------',
+      discountAmount > 0 ? `Bundelkorting (${Math.round(discountRate * 100)}%): -${formatEur(discountAmount)}` : null,
+      `Totaal: ${formatEur(total)}`,
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedOrder(true);
+      window.setTimeout(() => setCopiedOrder(false), 2000);
+    } catch {
+      setCopiedOrder(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div
+        className="absolute inset-0 bg-black/65 backdrop-blur-xs"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Jouw winkelwagen"
+        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#232329] bg-[#0D0D10]"
+      >
+        <div className="flex items-center justify-between border-b border-[#232329] px-6 py-5">
+          <div className="flex items-center gap-2.5">
+            <ShoppingCart className="h-4 w-4 text-[#8B5CF6]" />
+            <div>
+              <h2 className="text-base font-semibold text-[#F4F4F5]">Winkelwagen</h2>
+              <p className="mt-0.5 text-xs text-[#71717A]">
+                {enriched.length === 0
+                  ? 'Nog geen producten toegevoegd'
+                  : `${enriched.length} ${enriched.length === 1 ? 'product' : 'producten'} in winkelwagen`}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#232329] text-[#A1A1AA] transition-colors hover:bg-[#16161b] hover:text-[#F4F4F5]"
+            aria-label="Sluit winkelwagen"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {enriched.length === 0 ? (
+            <div className="flex h-full flex-col items-start justify-center">
+              <p className="text-sm font-medium text-[#E4E4E7]">
+                Je winkelwagen is nog leeg.
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-[#71717A]">
+                Voeg scripts of remakes toe om bundelkorting te berekenen of kopieer het
+                overzicht direct voor een Discord-ticket.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onNavigate('scripts');
+                }}
+                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8B5CF6] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#7C3AED]"
+              >
+                <span>Bekijk alle scripts</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#232329]">
+              {enriched.map(({ script, item, unitPrice }) => (
+                <div key={script.id} className="py-5 first:pt-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      {script.imageUrl && (
+                        <img
+                          src={script.imageUrl}
+                          alt={script.name}
+                          referrerPolicy="no-referrer"
+                          className="h-12 w-16 shrink-0 rounded-md border border-[#232329] object-cover"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            if (script.category === 'Remakes') {
+                              onNavigate('remakes');
+                            } else {
+                              onNavigate('script-detail', script.slug);
+                            }
+                          }}
+                          className="text-left text-sm font-semibold text-[#F4F4F5] transition-colors hover:text-[#C4B5FD]"
+                        >
+                          {script.name}
+                        </button>
+                        <p className="mt-1 font-mono text-xs text-[#71717A] tabular-nums">
+                          {script.resourceName} · {item.framework}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(script.id)}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#71717A] transition-colors hover:bg-[#1a1a21] hover:text-[#F87171]"
+                      aria-label={`Verwijder ${script.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {script.priceEscrow > 0 && (
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <div className="inline-flex rounded-lg bg-[#141418] p-1 border border-[#232329]">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateLicense(script.id, 'escrow')}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            item.license === 'escrow'
+                              ? 'bg-[#23232c] text-[#F4F4F5]'
+                              : 'text-[#71717A] hover:text-[#D4D4D8]'
+                          }`}
+                        >
+                          {script.category === 'Remakes' ? 'Locked' : 'Escrow'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateLicense(script.id, 'opensource')}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            item.license === 'opensource'
+                              ? 'bg-[#23232c] text-[#F4F4F5]'
+                              : 'text-[#71717A] hover:text-[#D4D4D8]'
+                          }`}
+                        >
+                          {script.category === 'Remakes' ? 'Unlocked' : 'Open Source'}
+                        </button>
+                      </div>
+                      <span className="font-mono text-sm font-medium text-[#F4F4F5] tabular-nums">
+                        {formatEur(unitPrice)}
+                      </span>
+                    </div>
+                  )}
+                  {script.priceEscrow === 0 && (
+                    <div className="mt-2 flex justify-end">
+                      <span className="font-mono text-sm font-medium text-[#22C55E]">
+                        Gratis
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {enriched.length > 0 && (
+          <div className="border-t border-[#232329] bg-[#111114] px-6 py-5">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between text-[#A1A1AA]">
+                <span>Subtotaal</span>
+                <span className="font-mono tabular-nums">{formatEur(subtotal)}</span>
+              </div>
+              {discountAmount > 0 ? (
+                <div className="flex justify-between text-[#22C55E]">
+                  <span>Bundelkorting ({Math.round(discountRate * 100)}%)</span>
+                  <span className="font-mono tabular-nums">-{formatEur(discountAmount)}</span>
+                </div>
+              ) : (
+                paidCount === 1 && (
+                  <p className="text-xs text-[#71717A]">
+                    Tip: voeg een 2e product toe voor 10% bundelkorting (15% bij 3+).
+                  </p>
+                )
+              )}
+              <div className="flex justify-between border-t border-[#232329] pt-3 text-base font-semibold text-[#F4F4F5]">
+                <span>Totaal</span>
+                <span className="font-mono tabular-nums">{formatEur(total)}</span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#8B5CF6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#7C3AED]"
+              >
+                {copiedOrder ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    <span>Overzicht gekopieerd voor ticket</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    <span>Kopieer overzicht voor Discord</span>
+                  </>
+                )}
+              </button>
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onNavigate('remakes');
+                  }}
+                  className="text-xs font-medium text-[#A1A1AA] transition-colors hover:text-[#F4F4F5]"
+                >
+                  Bekijk remakes &rarr;
+                </button>
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="text-xs text-[#71717A] transition-colors hover:text-[#F87171]"
+                >
+                  Leegmaken
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
