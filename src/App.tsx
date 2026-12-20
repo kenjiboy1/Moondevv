@@ -28,9 +28,20 @@ const CART_STORAGE_KEY = 'moondev_cart_v1';
 const BG_STORAGE_KEY = 'moondev_bg_mode_v1';
 const SNOW_STORAGE_KEY = 'moondev_snow_v1';
 const LOCAL_PRODUCTS_KEY = 'moondev_local_products_v1';
+const LOCAL_DELETED_SEEDS_KEY = 'moondev_deleted_seeds_v1';
 const XMAS_DISMISS_KEY = 'moondev_xmas_banner_dismissed_v1';
 
 const FALLBACK_PRODUCTS: ScriptProduct[] = [...SCRIPTS, ...REMAKES];
+const SEED_IDS = new Set(FALLBACK_PRODUCTS.map((p) => p.id));
+
+function mergeMissingSeeds(stored: ScriptProduct[]): ScriptProduct[] {
+  const deletedIds = new Set(loadJson<string[]>(LOCAL_DELETED_SEEDS_KEY, []));
+  const existingIds = new Set(stored.map((p) => p.id));
+  const missing = FALLBACK_PRODUCTS.filter(
+    (p) => !existingIds.has(p.id) && !deletedIds.has(p.id)
+  );
+  return missing.length > 0 ? [...stored, ...missing] : stored;
+}
 
 function parseHash(): { route: PageRoute; slug?: string } {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
@@ -72,9 +83,10 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
 
-  const [products, setProducts] = useState<ScriptProduct[]>(() =>
-    loadJson<ScriptProduct[]>(LOCAL_PRODUCTS_KEY, FALLBACK_PRODUCTS)
-  );
+  const [products, setProducts] = useState<ScriptProduct[]>(() => {
+    const saved = loadJson<ScriptProduct[] | null>(LOCAL_PRODUCTS_KEY, null);
+    return saved && Array.isArray(saved) ? mergeMissingSeeds(saved) : FALLBACK_PRODUCTS;
+  });
   const [storageMode, setStorageMode] = useState<'server' | 'kv' | 'local'>('local');
   const [authUser, setAuthUser] = useState<DiscordUserProfile | null>(null);
   const [oauthConfigured, setOauthConfigured] = useState(true);
@@ -134,10 +146,11 @@ export default function App() {
       };
       if (data.storageMode) setStorageMode(data.storageMode);
       if (data.storageMode === 'local') {
-        // Keep owner's localStorage edits if present; otherwise seed from worker
+        // Keep owner's localStorage edits if present, while still showing newly added built-in products
         const localSaved = loadJson<ScriptProduct[] | null>(LOCAL_PRODUCTS_KEY, null);
         if (localSaved && Array.isArray(localSaved)) {
-          setProducts(localSaved);
+          const merged = mergeMissingSeeds(localSaved);
+          setProducts(merged);
           return;
         }
       }
@@ -242,6 +255,9 @@ export default function App() {
     if (persistedLocally) {
       try {
         window.localStorage.setItem(LOCAL_PRODUCTS_KEY, JSON.stringify(nextProducts));
+        const nextIds = new Set(nextProducts.map((p) => p.id));
+        const deletedSeeds = [...SEED_IDS].filter((id) => !nextIds.has(id));
+        window.localStorage.setItem(LOCAL_DELETED_SEEDS_KEY, JSON.stringify(deletedSeeds));
       } catch {
         // Ignore quota errors
       }

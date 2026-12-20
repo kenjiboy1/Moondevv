@@ -18,6 +18,7 @@ const DEFAULT_OWNER_IDS = ['1356676535674998957', '1558440311221649411'];
 const STATE_COOKIE = 'moondev_oauth_state';
 const SESSION_COOKIE = 'moondev_session';
 const KV_PRODUCTS_KEY = 'products_v1';
+const KV_DELETED_SEEDS_KEY = 'products_deleted_seeds_v1';
 const STATE_TTL_SEC = 600; // 10 minutes
 const SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
 
@@ -317,13 +318,31 @@ function makeSlug(name) {
   return `${base || 'product'}-${randomHex(3)}`;
 }
 
+async function readDeletedSeeds(env) {
+  if (!env.MOONDEV_KV) return new Set();
+  try {
+    const raw = await env.MOONDEV_KV.get(KV_DELETED_SEEDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 async function readKvProducts(env) {
   if (!env.MOONDEV_KV) return SEED_PRODUCTS;
   try {
     const raw = await env.MOONDEV_KV.get(KV_PRODUCTS_KEY);
     if (!raw) return SEED_PRODUCTS;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : SEED_PRODUCTS;
+    if (!Array.isArray(parsed)) return SEED_PRODUCTS;
+    const deletedSeeds = await readDeletedSeeds(env);
+    const existingIds = new Set(parsed.map((p) => p && p.id));
+    const missing = SEED_PRODUCTS.filter(
+      (p) => !existingIds.has(p.id) && !deletedSeeds.has(p.id)
+    );
+    return missing.length > 0 ? [...parsed, ...missing] : parsed;
   } catch {
     return SEED_PRODUCTS;
   }
@@ -669,6 +688,11 @@ export default {
         return jsonResponse({ error: 'Product niet gevonden.' }, 404);
       }
       await writeKvProducts(env, next);
+      if (SEED_PRODUCTS.some((p) => p.id === id)) {
+        const deletedSeeds = await readDeletedSeeds(env);
+        deletedSeeds.add(id);
+        await env.MOONDEV_KV.put(KV_DELETED_SEEDS_KEY, JSON.stringify([...deletedSeeds]));
+      }
       return jsonResponse({ ok: true, products: next, storageMode: 'kv' });
     }
 
