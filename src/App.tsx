@@ -170,6 +170,32 @@ export default function App() {
   }, [fetchAuthStatus, fetchProducts]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentState = params.get('payment');
+    if (!paymentState) return;
+
+    if (paymentState === 'success') {
+      const orderRef = params.get('order');
+      setCart([]);
+      setToast(
+        orderRef
+          ? `Betaling geslaagd (${orderRef}). Open een Discord-ticket voor levering.`
+          : 'Betaling geslaagd! Open een Discord-ticket voor levering.'
+      );
+      window.setTimeout(() => setToast(null), 6000);
+    } else if (paymentState === 'cancelled') {
+      setToast('Betaling geannuleerd. Je winkelwagen staat nog klaar.');
+      window.setTimeout(() => setToast(null), 4000);
+    }
+
+    params.delete('payment');
+    params.delete('order');
+    const cleanSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', nextUrl);
+  }, []);
+
+  useEffect(() => {
     const onHashChange = () => {
       const parsed = parseHash();
       setRoute(parsed.route);

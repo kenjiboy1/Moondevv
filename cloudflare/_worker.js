@@ -19,6 +19,11 @@ const STATE_COOKIE = 'moondev_oauth_state';
 const SESSION_COOKIE = 'moondev_session';
 const KV_PRODUCTS_KEY = 'products_v1';
 const KV_DELETED_SEEDS_KEY = 'products_deleted_seeds_v1';
+const KV_PF_CACHE_KEY = 'pocketsflow_map_v1';
+const POCKETSFLOW_API_BASE = 'https://api.pocketsflow.com';
+const CHRISTMAS_SALE = { enabled: true, percent: 20, code: 'KERST20' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MEMORY_PF_CACHE = {};
 const STATE_TTL_SEC = 600; // 10 minutes
 const SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
 
@@ -459,6 +464,231 @@ function isSameOrigin(request, expectedOrigin) {
   return Boolean(origin && origin === expectedOrigin);
 }
 
+function getSaleCents(basePrice, salePriceOverride) {
+  const baseCents = Math.max(0, Math.round(Number(basePrice || 0) * 100));
+  if (!CHRISTMAS_SALE.enabled || baseCents <= 0) return baseCents;
+  if (
+    typeof salePriceOverride === 'number' &&
+    Number.isFinite(salePriceOverride) &&
+    salePriceOverride >= 0 &&
+    salePriceOverride < basePrice
+  ) {
+    return Math.round(salePriceOverride * 100);
+  }
+  return Math.round(baseCents * (1 - CHRISTMAS_SALE.percent / 100));
+}
+
+function calculateEdgeOrder(rawItems, catalog) {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    throw new Error('Je winkelwagen is leeg.');
+  }
+  if (rawItems.length > 25) {
+    throw new Error('Te veel producten in één bestelling.');
+  }
+
+  const validFw = new Set(['QBCore', 'ESX', 'Qbox', 'Standalone']);
+  const byId = new Map(catalog.map((p) => [p.id, p]));
+  const seen = new Set();
+  const lines = [];
+
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== 'object') continue;
+    const scriptId = typeof raw.scriptId === 'string' ? raw.scriptId.trim() : '';
+    if (!scriptId || seen.has(scriptId)) continue;
+    const product = byId.get(scriptId);
+    if (!product) {
+      throw new Error('Een product in je winkelwagen bestaat niet meer.');
+    }
+    seen.add(scriptId);
+
+    const license =
+      !product.singlePrice && raw.license === 'opensource' ? 'opensource' : 'escrow';
+    const framework = validFw.has(raw.framework) ? raw.framework : 'Standalone';
+    const basePrice =
+      !product.singlePrice && license === 'opensource'
+        ? product.priceOpenSource
+        : product.priceEscrow;
+    const baseCents = Math.max(0, Math.round(Number(basePrice || 0) * 100));
+    const unitCents = getSaleCents(basePrice, product.salePrice);
+
+    const isRemake = product.category === 'Remakes';
+    const licenseLabel = product.singlePrice
+      ? 'OG versie'
+      : license === 'opensource'
+      ? isRemake
+        ? 'Unlocked'
+        : 'Open Source'
+      : isRemake
+      ? 'Locked'
+      : 'Escrow';
+
+    lines.push({
+      scriptId: product.id,
+      name: product.name,
+      licenseLabel,
+      framework,
+      baseCents,
+      unitCents,
+    });
+  }
+
+  if (lines.length === 0) {
+    throw new Error('Geen geldige producten gevonden in je winkelwagen.');
+  }
+
+  const paidCount = lines.filter((l) => l.baseCents > 0).length;
+  const christmasSubtotalCents = lines.reduce((sum, l) => sum + l.unitCents, 0);
+  const discountRate = paidCount >= 3 ? 0.15 : paidCount === 2 ? 0.1 : 0;
+  const discountCents = Math.round(christmasSubtotalCents * discountRate);
+  const totalCents = Math.max(0, christmasSubtotalCents - discountCents);
+
+  if (totalCents <= 0) {
+    throw new Error('Gratis producten kun je direct via Discord claimen.');
+  }
+
+  const fingerprint = `${lines
+    .map((l) => `${l.scriptId}:${l.licenseLabel}`)
+    .sort()
+    .join('|')}@${totalCents}`;
+  const referenceId = `md_${randomHex(6)}`;
+  const productTitle =
+    lines.length === 1
+      ? `MoonDev - ${lines[0].name} (${lines[0].licenseLabel})`
+      : `MoonDev Bundel (${lines.length} producten)`;
+  const summaryText = lines
+    .map((l) => `${l.name} (${l.licenseLabel}, ${l.framework})`)
+    .join(' + ');
+
+  return {
+    referenceId,
+    fingerprint,
+    productTitle,
+    description: `${summaryText}. Directe digitale bestelling via moondev.nl.`.slice(0, 480),
+    totalCents,
+    totalEur: Number((totalCents / 100).toFixed(2)),
+    summaryText,
+  };
+}
+
+async function readPfCache(env) {
+  if (env.MOONDEV_KV) {
+    try {
+      const raw = await env.MOONDEV_KV.get(KV_PF_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // Ignore KV cache error
+    }
+  }
+  return { ...MEMORY_PF_CACHE };
+}
+
+async function writePfCache(env, cache) {
+  Object.assign(MEMORY_PF_CACHE, cache);
+  if (env.MOONDEV_KV) {
+    try {
+      await env.MOONDEV_KV.put(KV_PF_CACHE_KEY, JSON.stringify(cache));
+    } catch {
+      // Ignore KV cache write failure
+    }
+  }
+}
+
+function extractPfProductId(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  const nested =
+    (obj.product && typeof obj.product === 'object' && obj.product) ||
+    (obj.data && typeof obj.data === 'object' && obj.data) ||
+    null;
+  const id = obj.id ?? obj._id ?? nested?.id ?? nested?._id;
+  return typeof id === 'string' && id.trim() ? id.trim() : null;
+}
+
+async function pfRequest(apiKey, endpoint, init = {}) {
+  const resp = await fetch(`${POCKETSFLOW_API_BASE}${endpoint}`, {
+    ...init,
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.headers || {}),
+    },
+  });
+  let data = null;
+  try {
+    data = await resp.json();
+  } catch {
+    data = null;
+  }
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+async function resolveEdgePfProductId(env, apiKey, order) {
+  const cache = await readPfCache(env);
+  if (cache[order.fingerprint]) return cache[order.fingerprint];
+
+  const listResp = await pfRequest(apiKey, '/products', { method: 'GET' });
+  if (listResp.ok && listResp.data) {
+    const rawList = Array.isArray(listResp.data)
+      ? listResp.data
+      : listResp.data.products ?? listResp.data.items ?? listResp.data.data ?? [];
+    if (Array.isArray(rawList)) {
+      const targetName = order.productTitle.toLowerCase();
+      for (const rec of rawList) {
+        if (!rec || typeof rec !== 'object') continue;
+        const name = typeof rec.name === 'string' ? rec.name.trim().toLowerCase() : '';
+        const cents =
+          typeof rec.priceCents === 'number'
+            ? Math.round(rec.priceCents)
+            : typeof rec.price === 'number'
+            ? Math.round(rec.price * 100)
+            : null;
+        const currency = typeof rec.currency === 'string' ? rec.currency.toUpperCase() : 'EUR';
+        if (
+          name === targetName &&
+          cents !== null &&
+          Math.abs(cents - order.totalCents) <= 1 &&
+          currency === 'EUR'
+        ) {
+          const foundId = extractPfProductId(rec);
+          if (foundId) {
+            cache[order.fingerprint] = foundId;
+            await writePfCache(env, cache);
+            return foundId;
+          }
+        }
+      }
+    }
+  }
+
+  const createResp = await pfRequest(apiKey, '/products', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: order.productTitle,
+      description: order.description,
+      price: order.totalEur,
+      currency: 'EUR',
+    }),
+  });
+  if (!createResp.ok) {
+    const msg =
+      createResp.data?.message ||
+      createResp.data?.error ||
+      `Pocketsflow product aanmaken mislukt (HTTP ${createResp.status}).`;
+    throw new Error(String(msg));
+  }
+  const createdId = extractPfProductId(createResp.data);
+  if (!createdId) {
+    throw new Error('Pocketsflow gaf geen geldig product-ID terug.');
+  }
+  cache[order.fingerprint] = createdId;
+  await writePfCache(env, cache);
+  return createdId;
+}
+
 async function getAuthenticatedUser(request, env) {
   const secret = getClientSecret(env);
   if (!secret) return null;
@@ -694,6 +924,103 @@ export default {
         await env.MOONDEV_KV.put(KV_DELETED_SEEDS_KEY, JSON.stringify([...deletedSeeds]));
       }
       return jsonResponse({ ok: true, products: next, storageMode: 'kv' });
+    }
+
+    // 8. Public payment status (never leaks API key)
+    if (pathname === '/api/payments/status' && request.method === 'GET') {
+      const apiKey = String(env.POCKETSFLOW_API_KEY || '').trim();
+      return jsonResponse({ configured: Boolean(apiKey), provider: 'pocketsflow' });
+    }
+
+    // 9. Hosted Pocketsflow checkout session (server-side pricing only)
+    if (pathname === '/api/checkout' && request.method === 'POST') {
+      if (!isSameOrigin(request, origin)) {
+        return jsonResponse({ error: 'Ongeldige herkomst.' }, 403);
+      }
+      const apiKey = String(env.POCKETSFLOW_API_KEY || '').trim();
+      if (!apiKey) {
+        return jsonResponse(
+          {
+            error: 'POCKETSFLOW_NOT_CONFIGURED',
+            message:
+              'Betalingen zijn nog niet actief. Voeg POCKETSFLOW_API_KEY toe in Cloudflare Workers > Variables and Secrets (als Secret).',
+          },
+          503
+        );
+      }
+      try {
+        const body = await request.json();
+        const rawEmail = typeof body?.customerEmail === 'string' ? body.customerEmail.trim() : '';
+        if (rawEmail && (rawEmail.length > 254 || !EMAIL_RE.test(rawEmail))) {
+          return jsonResponse(
+            { error: 'INVALID_EMAIL', message: 'Vul een geldig e-mailadres in of laat het veld leeg.' },
+            400
+          );
+        }
+
+        const products = await readKvProducts(env);
+        const order = calculateEdgeOrder(body?.items, products);
+        const productId = await resolveEdgePfProductId(env, apiKey, order);
+
+        const payload = {
+          productId,
+          successUrl: `${origin}/?payment=success&order=${encodeURIComponent(order.referenceId)}#/`,
+          cancelUrl: `${origin}/?payment=cancelled#/`,
+          clientReferenceId: order.referenceId,
+          metadata: {
+            source: 'moondev',
+            orderRef: order.referenceId,
+            items: order.summaryText.slice(0, 450),
+            totalEur: order.totalEur.toFixed(2),
+            saleCode: CHRISTMAS_SALE.enabled ? CHRISTMAS_SALE.code : '',
+          },
+        };
+        if (rawEmail) payload.customerEmail = rawEmail;
+
+        const sessionResp = await pfRequest(apiKey, '/checkout/sessions', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (!sessionResp.ok) {
+          const msg =
+            sessionResp.data?.message ||
+            sessionResp.data?.error ||
+            `Kon betaalsessie niet starten (HTTP ${sessionResp.status}).`;
+          throw new Error(String(msg));
+        }
+
+        let safeUrl = '';
+        try {
+          const parsed = new URL(String(sessionResp.data?.url || '').trim());
+          if (parsed.protocol === 'https:') safeUrl = parsed.toString();
+        } catch {
+          safeUrl = '';
+        }
+        if (!safeUrl) {
+          throw new Error('Pocketsflow gaf geen geldige beveiligde betaallink terug.');
+        }
+
+        return jsonResponse(
+          {
+            id: String(sessionResp.data?.id || order.referenceId),
+            url: safeUrl,
+            referenceId: order.referenceId,
+            totalEur: order.totalEur,
+          },
+          201
+        );
+      } catch (err) {
+        return jsonResponse(
+          {
+            error: 'CHECKOUT_FAILED',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Kon de betaling niet starten. Probeer het opnieuw.',
+          },
+          400
+        );
+      }
     }
 
     // Static assets (HTML, CSS, JS, images)

@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { ArrowRight, Check, Copy, ShoppingCart, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  CreditCard,
+  ExternalLink,
+  Loader2,
+  Lock,
+  ShoppingCart,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CartItem, LicenseType, PageRoute, ScriptProduct } from '../types/moondev';
 import { CHRISTMAS_SALE, formatEur, getProductSalePrice } from '../utils/christmasSale';
 
@@ -25,6 +36,10 @@ export function CartDrawer({
   onNavigate,
 }: CartDrawerProps) {
   const [copiedOrder, setCopiedOrder] = useState(false);
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutSession, setCheckoutSession] = useState<{ url: string; sig: string } | null>(null);
 
   if (!open) return null;
 
@@ -51,6 +66,8 @@ export function CartDrawer({
   const discountRate = paidCount >= 3 ? 0.15 : paidCount === 2 ? 0.1 : 0;
   const discountAmount = Math.round(christmasSubtotal * discountRate * 100) / 100;
   const total = Math.max(0, Math.round((christmasSubtotal - discountAmount) * 100) / 100);
+  const cartSig = `${enriched.map((e) => `${e.item.scriptId}:${e.item.license}:${e.item.framework}`).sort().join('|')}@${total.toFixed(2)}`;
+  const checkoutUrl = checkoutSession?.sig === cartSig ? checkoutSession.url : null;
 
   const handleCopySummary = async () => {
     const lines = [
@@ -85,6 +102,59 @@ export function CartDrawer({
       window.setTimeout(() => setCopiedOrder(false), 2000);
     } catch {
       setCopiedOrder(false);
+    }
+  };
+
+  const handleCheckout = async () => {
+    setCheckoutError(null);
+    setCheckoutSession(null);
+    setCheckoutLoading(true);
+    try {
+      const resp = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: enriched.map(({ item }) => ({
+            scriptId: item.scriptId,
+            license: item.license,
+            framework: item.framework,
+          })),
+          customerEmail: customerEmail.trim() || undefined,
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        url?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!resp.ok || !data.url || !data.url.startsWith('https://')) {
+        throw new Error(
+          data.message || data.error || 'Kon de betaling niet starten. Probeer het later opnieuw.'
+        );
+      }
+
+      const inIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      })();
+
+      if (inIframe) {
+        // Payment providers block framing; present a direct link to continue cleanly
+        setCheckoutSession({ url: data.url, sig: cartSig });
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error
+          ? err.message
+          : 'Kon de betaling niet starten. Probeer het later opnieuw.'
+      );
+    } finally {
+      setCheckoutLoading(false);
     }
   };
 
@@ -274,24 +344,97 @@ export function CartDrawer({
               </div>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2.5">
+            <div className="mt-4 space-y-2.5">
+              {total > 0 && (
+                <div>
+                  <label
+                    htmlFor="moondev-checkout-email"
+                    className="mb-1 block text-xs font-medium text-[#A1A1AA]"
+                  >
+                    E-mailadres <span className="text-[#71717A]">(optioneel, voor factuur)</span>
+                  </label>
+                  <input
+                    id="moondev-checkout-email"
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => {
+                      setCustomerEmail(e.target.value);
+                      if (checkoutError) setCheckoutError(null);
+                    }}
+                    placeholder="jij@voorbeeld.nl"
+                    autoComplete="email"
+                    className="h-9 w-full rounded-lg border border-[#2a2a36] bg-[#09090B] px-3 text-sm text-[#F4F4F5] placeholder-[#52525B] transition-colors focus:border-[#8B5CF6] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {checkoutError && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs leading-relaxed text-red-200"
+                >
+                  {checkoutError}
+                </p>
+              )}
+
+              {checkoutUrl ? (
+                <a
+                  href={checkoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#22C55E] px-4 text-sm font-semibold text-[#052e16] transition-colors hover:bg-[#16A34A]"
+                >
+                  <span>Ga verder naar betaling</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ) : (
+                total > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleCheckout}
+                    disabled={checkoutLoading}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#8B5CF6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#7C3AED] disabled:cursor-not-allowed disabled:opacity-65"
+                  >
+                    {checkoutLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Betaallink aanmaken...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="h-4 w-4" />
+                        <span>Afrekenen · {formatEur(total)}</span>
+                      </>
+                    )}
+                  </button>
+                )
+              )}
+
               <button
                 type="button"
                 onClick={handleCopySummary}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#8B5CF6] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#7C3AED]"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#2a2a36] bg-[#16161d] px-4 text-xs font-semibold text-[#E4E4E7] transition-colors hover:border-[#3c3c4b] hover:bg-[#1d1d26]"
               >
                 {copiedOrder ? (
                   <>
-                    <Check className="h-4 w-4" />
+                    <Check className="h-3.5 w-3.5 text-[#22C55E]" />
                     <span>Overzicht gekopieerd voor ticket</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-4 w-4" />
+                    <Copy className="h-3.5 w-3.5" />
                     <span>Kopieer overzicht voor Discord</span>
                   </>
                 )}
               </button>
+
+              {total > 0 && (
+                <p className="flex items-center justify-center gap-1.5 pt-0.5 text-[11px] text-[#71717A]">
+                  <Lock className="h-3 w-3" />
+                  <span>Beveiligd afrekenen via Pocketsflow</span>
+                </p>
+              )}
+
               <div className="flex items-center justify-between pt-1">
                 <button
                   type="button"

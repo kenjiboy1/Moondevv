@@ -28,6 +28,13 @@ import {
   resolveUploadedFile,
   saveProducts,
 } from './server/productStore.ts';
+import { getExpectedOrigin } from './server/oauthHelpers.ts';
+import {
+  calculateServerOrder,
+  createPocketsflowCheckoutSession,
+  getPocketsflowApiKey,
+  validateCheckoutEmail,
+} from './server/pocketsflow.ts';
 
 const DISCORD_AUTHORIZE_URL = 'https://discord.com/oauth2/authorize';
 const DISCORD_TOKEN_URL = 'https://discord.com/api/oauth2/token';
@@ -270,6 +277,58 @@ app.delete('/api/products/:id', requireSameOrigin, requireOwner, (req, res) => {
   const next = products.filter((p) => p.id !== id);
   saveProducts(next);
   res.json({ ok: true, products: next });
+});
+
+// 9. Public payment configuration status (never leaks secrets)
+app.get('/api/payments/status', (_req, res) => {
+  res.json({
+    configured: Boolean(getPocketsflowApiKey()),
+    provider: 'pocketsflow',
+  });
+});
+
+// 10. Create hosted Pocketsflow checkout session using server-side pricing
+app.post('/api/checkout', requireSameOrigin, async (req, res) => {
+  const apiKey = getPocketsflowApiKey();
+  if (!apiKey) {
+    res.status(503).json({
+      error: 'POCKETSFLOW_NOT_CONFIGURED',
+      message:
+        'Betalingen zijn nog niet actief. Voeg POCKETSFLOW_API_KEY toe in Settings > Secrets.',
+    });
+    return;
+  }
+
+  try {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const customerEmail = validateCheckoutEmail(body['customerEmail']);
+    const products = loadProducts();
+    const order = calculateServerOrder(body['items'], products);
+    const origin = getExpectedOrigin();
+
+    const session = await createPocketsflowCheckoutSession({
+      apiKey,
+      order,
+      origin,
+      customerEmail,
+    });
+
+    res.status(201).json({
+      id: session.id,
+      url: session.url,
+      referenceId: session.referenceId,
+      totalEur: order.totalEur,
+    });
+  } catch (err) {
+    console.error('Checkout error:', err instanceof Error ? err.message : err);
+    res.status(400).json({
+      error: 'CHECKOUT_FAILED',
+      message:
+        err instanceof Error
+          ? err.message
+          : 'Kon de betaling niet starten. Probeer het opnieuw.',
+    });
+  }
 });
 
 async function startServer() {
