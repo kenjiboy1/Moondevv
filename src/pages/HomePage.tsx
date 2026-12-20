@@ -1,59 +1,12 @@
 import { ArrowRight } from 'lucide-react';
-import { CodeFile, PageRoute, ScriptProduct } from '../types/moondev';
-import { CodeBlock } from '../components/CodeBlock';
+import { PageRoute, ScriptProduct } from '../types/moondev';
+import { ReviewsMarquee } from '../components/ReviewsMarquee';
+import { HeroShowcase } from '../components/HeroShowcase';
 
 interface HomePageProps {
   scripts: ScriptProduct[];
   onNavigate: (route: PageRoute, slug?: string) => void;
 }
-
-const HERO_CODE_FILES: CodeFile[] = [
-  {
-    filename: 'server/garage.lua',
-    language: 'lua',
-    code: `RegisterNetEvent('moondev:garage:parkVehicle')
-AddEventHandler('moondev:garage:parkVehicle', function(plate, props)
-    local src = source
-    local player = exports['moondev-core']:GetPlayer(src)
-    if not player then return end
-
-    MySQL.Async.execute('UPDATE player_vehicles SET state = 1, mods = @mods WHERE plate = @plate', {
-        ['@mods'] = json.encode(props),
-        ['@plate'] = plate
-    })
-    TriggerClientEvent('moondev:notify', src, 'Voertuig geparkeerd', 'success')
-end)`,
-  },
-  {
-    filename: 'main.lua',
-    language: 'lua',
-    code: `CreateThread(function()
-    local fw = exports['moondev-core']:GetFramework()
-    print(('[moondev] Core bridge gestart op %s'):format(fw))
-
-    exports['moondev-core']:RegisterCallback('garage:list', function(src, cb)
-        local player = exports['moondev-core']:GetPlayer(src)
-        if not player then return cb({}) end
-        cb(FetchPlayerVehicles(player.citizenid))
-    end)
-end)`,
-  },
-  {
-    filename: 'config.lua',
-    language: 'lua',
-    code: `Config = {}
-Config.Framework = 'auto'       -- ESX, QBCore of Qbox
-Config.Locale = 'nl'
-Config.SaveDamage = true
-Config.UseTarget = true`,
-  },
-];
-
-const RESMON_ROWS = [
-  { name: 'moondev-core', ms: '0.00ms', version: 'v1.4.2' },
-  { name: 'moondev-hud', ms: '0.01ms', version: 'v2.1.0' },
-  { name: 'moondev-garage', ms: '0.00ms', version: 'v1.4.2' },
-];
 
 const CAPABILITIES = [
   {
@@ -78,8 +31,7 @@ const CAPABILITIES = [
   },
 ];
 
-export function HomePage({ scripts, onNavigate }: HomePageProps) {
-  const featuredScripts = scripts.slice(0, 3);
+export function HomePage({ onNavigate }: HomePageProps) {
   return (
     <div>
       {/* Hero */}
@@ -124,112 +76,19 @@ export function HomePage({ scripts, onNavigate }: HomePageProps) {
             </p>
           </div>
 
-          <div className="lg:col-span-6 space-y-4">
-            <CodeBlock files={HERO_CODE_FILES} />
-
-            {/* Resource Monitor panel */}
-            <div className="rounded-xl border border-[#2a2a36] bg-[#111114]/90 backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-[#232329] px-5 py-3 text-xs">
-                <span className="font-medium text-[#E4E4E7]">Resource Monitor</span>
-                <span className="font-mono text-[#22C55E] tabular-nums">0.00ms avg</span>
-              </div>
-              <div className="divide-y divide-[#1e1e26]">
-                {RESMON_ROWS.map((row) => (
-                  <div
-                    key={row.name}
-                    className="grid grid-cols-3 items-center px-5 py-2.5 font-mono text-xs tabular-nums"
-                  >
-                    <span className="text-[#D4D4D8]">{row.name}</span>
-                    <span className="text-center text-[#22C55E]">{row.ms}</span>
-                    <span className="text-right text-[#8E8E98]">{row.version}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between border-t border-[#232329] px-5 py-2.5 text-xs">
-                <span className="text-[#8E8E98]">Gemeten bij 180 gelijktijdige spelers</span>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('status')}
-                  className="font-medium text-[#A78BFA] transition-colors hover:text-[#C4B5FD] whitespace-nowrap"
-                >
-                  Systeemstatus &rarr;
-                </button>
-              </div>
-            </div>
+          <div className="lg:col-span-6">
+            <HeroShowcase />
           </div>
         </div>
       </section>
 
-      {/* Featured scripts */}
+      {/* Recensies */}
       <section className="py-16 lg:py-20">
         <div className="mx-auto max-w-[1200px] px-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#F4F4F5] sm:text-[28px]">
-                Uitgelichte scripts
-              </h2>
-              <p className="mt-1.5 text-sm text-[#B4B4BE]">
-                Direct inzetbare systemen voor jouw server
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('scripts')}
-              className="self-start text-sm font-medium text-[#A78BFA] transition-colors hover:text-[#C4B5FD] sm:self-auto whitespace-nowrap"
-            >
-              Alle scripts bekijken &rarr;
-            </button>
-          </div>
-
-          {featuredScripts.length === 0 ? (
-            <div className="mt-8 rounded-2xl border border-[#2a2a36] bg-[#111114]/90 p-8 text-center backdrop-blur-md sm:p-10">
-              <p className="text-base font-semibold text-[#F4F4F5]">
-                Binnenkort nieuwe scripts
-              </p>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-[1.6] text-[#B0B0BA]">
-                Er staan momenteel nog geen scripts online. Bekijk ondertussen onze Remakes.
-              </p>
-              <button
-                type="button"
-                onClick={() => onNavigate('remakes')}
-                className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-[#8B5CF6] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#7C3AED]"
-              >
-                <span>Bekijk remakes</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-              {featuredScripts.map((script) => (
-                <button
-                  key={script.id}
-                  type="button"
-                  onClick={() => onNavigate('script-detail', script.slug)}
-                  className="group flex h-full flex-col rounded-2xl border border-[#2a2a36] bg-[#111114]/90 p-6 text-left backdrop-blur-md transition-all duration-200 hover:border-[#8B5CF6]/55 hover:bg-[#16161d]/94"
-                >
-                  <div className="flex items-baseline justify-between gap-3 w-full">
-                    <h3 className="text-lg font-semibold tracking-[-0.01em] text-[#F4F4F5] transition-colors group-hover:text-[#C4B5FD]">
-                      {script.name}
-                    </h3>
-                    <span className="font-mono text-sm font-semibold text-[#F4F4F5] tabular-nums shrink-0">
-                      € {script.priceEscrow.toFixed(2).replace('.', ',')}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 flex-1 text-sm leading-[1.6] text-[#B0B0BA]">
-                    {script.shortDesc}
-                  </p>
-
-                  <div className="mt-6 flex w-full items-center gap-2 border-t border-[#23232c] pt-4 font-mono text-xs tabular-nums">
-                    <span className="text-[#22C55E] font-medium">{script.resmonIdle}</span>
-                    <span className="text-[#52525B]" aria-hidden="true">·</span>
-                    <span className="text-[#A1A1AA]">{script.frameworks.slice(0, 2).join(' / ')}</span>
-                    <span className="text-[#52525B]" aria-hidden="true">·</span>
-                    <span className="text-[#8E8E98]">{script.version}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+          <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#F4F4F5] sm:text-[28px]">
+            Recensies
+          </h2>
+          <ReviewsMarquee />
         </div>
       </section>
 

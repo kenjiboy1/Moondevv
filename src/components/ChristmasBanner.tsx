@@ -1,13 +1,12 @@
-import { ArrowRight, Gift, Snowflake, X } from 'lucide-react';
+import { ArrowRight, Gift, Snowflake } from 'lucide-react';
 import { PageRoute } from '../types/moondev';
 import { CHRISTMAS_SALE } from '../utils/christmasSale';
 
 interface ChristmasBannerProps {
   onNavigate: (route: PageRoute) => void;
-  onDismiss: () => void;
 }
 
-export function ChristmasBanner({ onNavigate, onDismiss }: ChristmasBannerProps) {
+export function ChristmasBanner({ onNavigate }: ChristmasBannerProps) {
   if (!CHRISTMAS_SALE.enabled) return null;
 
   return (
@@ -22,8 +21,8 @@ export function ChristmasBanner({ onNavigate, onDismiss }: ChristmasBannerProps)
         aria-hidden="true"
       />
 
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-center text-xs sm:text-[13px]">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-center px-4 py-2.5 sm:px-6">
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-center text-xs sm:text-[13px]">
           <span className="inline-flex items-center gap-2 font-semibold text-[#F4F4F5]">
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[#8B5CF6]/45 bg-[#8B5CF6]/18 text-[#C4B5FD] shadow-[0_0_12px_rgba(139,92,246,0.28)]">
               <Gift className="h-3.5 w-3.5" strokeWidth={2.1} />
@@ -53,15 +52,6 @@ export function ChristmasBanner({ onNavigate, onDismiss }: ChristmasBannerProps)
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#8E8E98] transition-colors hover:bg-[#8B5CF6]/15 hover:text-[#F4F4F5]"
-          aria-label="Sluit kerstmelding"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
       </div>
 
       {/* Subtle purple-tinted corner snowflakes */}
@@ -70,7 +60,7 @@ export function ChristmasBanner({ onNavigate, onDismiss }: ChristmasBannerProps)
         aria-hidden="true"
       />
       <Snowflake
-        className="pointer-events-none absolute right-14 top-1/2 hidden h-3.5 w-3.5 -translate-y-1/2 text-[#C4B5FD]/35 md:block xmas-twinkle-delayed"
+        className="pointer-events-none absolute right-4 top-1/2 hidden h-3.5 w-3.5 -translate-y-1/2 text-[#C4B5FD]/35 md:block xmas-twinkle-delayed"
         aria-hidden="true"
       />
     </div>

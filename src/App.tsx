@@ -29,7 +29,6 @@ const BG_STORAGE_KEY = 'moondev_bg_mode_v1';
 const SNOW_STORAGE_KEY = 'moondev_snow_v1';
 const LOCAL_PRODUCTS_KEY = 'moondev_local_products_v1';
 const LOCAL_DELETED_SEEDS_KEY = 'moondev_deleted_seeds_v1';
-const XMAS_DISMISS_KEY = 'moondev_xmas_banner_dismissed_v1';
 
 const FALLBACK_PRODUCTS: ScriptProduct[] = [...SCRIPTS, ...REMAKES];
 const SEED_IDS = new Set(FALLBACK_PRODUCTS.map((p) => p.id));
@@ -101,13 +100,6 @@ export default function App() {
   const [snowEnabled, setSnowEnabled] = useState<boolean>(() =>
     loadJson<boolean>(SNOW_STORAGE_KEY, true)
   );
-  const [xmasBannerOpen, setXmasBannerOpen] = useState<boolean>(() => {
-    try {
-      return window.sessionStorage.getItem(XMAS_DISMISS_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
   const [toast, setToast] = useState<string | null>(null);
 
   const fetchAuthStatus = useCallback(async () => {
@@ -168,32 +160,6 @@ export default function App() {
     void fetchAuthStatus();
     void fetchProducts();
   }, [fetchAuthStatus, fetchProducts]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paymentState = params.get('payment');
-    if (!paymentState) return;
-
-    if (paymentState === 'success') {
-      const orderRef = params.get('order');
-      setCart([]);
-      setToast(
-        orderRef
-          ? `Betaling geslaagd (${orderRef}). Open een Discord-ticket voor levering.`
-          : 'Betaling geslaagd! Open een Discord-ticket voor levering.'
-      );
-      window.setTimeout(() => setToast(null), 6000);
-    } else if (paymentState === 'cancelled') {
-      setToast('Betaling geannuleerd. Je winkelwagen staat nog klaar.');
-      window.setTimeout(() => setToast(null), 4000);
-    }
-
-    params.delete('payment');
-    params.delete('order');
-    const cleanSearch = params.toString();
-    const nextUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
-    window.history.replaceState({}, '', nextUrl);
-  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -341,19 +307,7 @@ export default function App() {
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <div className="sticky top-0 z-40">
-          {xmasBannerOpen && (
-            <ChristmasBanner
-              onNavigate={navigate}
-              onDismiss={() => {
-                setXmasBannerOpen(false);
-                try {
-                  window.sessionStorage.setItem(XMAS_DISMISS_KEY, '1');
-                } catch {
-                  // Ignore sessionStorage error
-                }
-              }}
-            />
-          )}
+          <ChristmasBanner onNavigate={navigate} />
           <Navbar
             route={route}
             cartCount={cart.length}
