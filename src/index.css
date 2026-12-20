@@ -81,6 +81,35 @@
   color: #94a3b8;
 }
 
+@keyframes xmas-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.xmas-twinkle {
+  animation: xmas-twinkle 3.2s ease-in-out infinite;
+}
+
+.xmas-twinkle-delayed {
+  animation: xmas-twinkle 3.2s ease-in-out 1.6s infinite;
+}
+
+.xmas-bulb-a {
+  animation: xmas-twinkle 2.8s ease-in-out infinite;
+}
+.xmas-bulb-b {
+  animation: xmas-twinkle 3.1s ease-in-out 0.9s infinite;
+}
+.xmas-bulb-c {
+  animation: xmas-twinkle 2.6s ease-in-out 1.7s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

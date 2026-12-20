@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Menu, ShoppingCart, X } from 'lucide-react';
+import { Crown, Menu, ShoppingCart, X } from 'lucide-react';
 import { DiscordUserProfile, PageRoute } from '../types/moondev';
 import { MoonDevLogo } from './MoonDevLogo';
 
@@ -105,8 +105,9 @@ export function Navbar({
                   {user.globalName}
                 </span>
                 {user.isOwner && (
-                  <span className="hidden lg:inline text-[11px] font-medium text-[#C4B5FD]">
-                    Owner
+                  <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-semibold text-[#FDE68A]">
+                    <Crown className="h-3 w-3 text-[#FBBF24]" strokeWidth={2.2} />
+                    <span>Owner</span>
                   </span>
                 )}
               </>
@@ -144,6 +145,34 @@ export function Navbar({
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
+      </div>
+
+      {/* Subtle Christmas micro-lights along the header edge */}
+      <div
+        className="pointer-events-none relative mx-auto flex h-0 max-w-[1200px] items-center justify-between px-6"
+        aria-hidden="true"
+      >
+        {[
+          { cls: 'bg-[#EF4444] shadow-[0_0_6px_#EF4444] xmas-bulb-a' },
+          { cls: 'bg-[#FBBF24] shadow-[0_0_6px_#FBBF24] xmas-bulb-b' },
+          { cls: 'bg-[#22C55E] shadow-[0_0_6px_#22C55E] xmas-bulb-c' },
+          { cls: 'bg-[#A78BFA] shadow-[0_0_6px_#A78BFA] xmas-bulb-a' },
+          { cls: 'bg-[#EF4444] shadow-[0_0_6px_#EF4444] xmas-bulb-b' },
+          { cls: 'bg-[#22C55E] shadow-[0_0_6px_#22C55E] xmas-bulb-c' },
+          { cls: 'bg-[#FBBF24] shadow-[0_0_6px_#FBBF24] xmas-bulb-a' },
+          { cls: 'bg-[#A78BFA] shadow-[0_0_6px_#A78BFA] xmas-bulb-b' },
+          { cls: 'bg-[#EF4444] shadow-[0_0_6px_#EF4444] xmas-bulb-c' },
+          { cls: 'bg-[#22C55E] shadow-[0_0_6px_#22C55E] xmas-bulb-a' },
+          { cls: 'bg-[#FBBF24] shadow-[0_0_6px_#FBBF24] xmas-bulb-b' },
+          { cls: 'bg-[#EF4444] shadow-[0_0_6px_#EF4444] xmas-bulb-c' },
+        ].map((bulb, i) => (
+          <span
+            key={i}
+            className={`h-1.5 w-1.5 -translate-y-px rounded-full opacity-80 ${
+              i % 2 === 1 ? 'hidden sm:block' : 'block'
+            } ${bulb.cls}`}
+          />
+        ))}
       </div>
 
       {/* Mobile menu */}

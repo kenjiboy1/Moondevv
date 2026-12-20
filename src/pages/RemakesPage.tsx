@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Maximize2, Plus, ShoppingCart, X } from 'lucide-react';
 import { Framework, LicenseType, ScriptProduct } from '../types/moondev';
+import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
 
 interface RemakesPageProps {
   remakes: ScriptProduct[];
@@ -58,8 +59,12 @@ export function RemakesPage({
           {remakes.map((product) => {
             const license = getLicense(product.id);
             const isInCart = selectedIds.has(product.id);
-            const activePrice =
+            const activeBasePrice =
               license === 'opensource' ? product.priceOpenSource : product.priceEscrow;
+            const activePrice = getDiscountedPrice(activeBasePrice);
+            const hasDiscount = CHRISTMAS_SALE.enabled && activeBasePrice > 0;
+            const lockedPrice = getDiscountedPrice(product.priceEscrow);
+            const unlockedPrice = getDiscountedPrice(product.priceOpenSource);
 
             return (
               <article
@@ -89,10 +94,20 @@ export function RemakesPage({
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-mono text-[11px] text-[#8E8E98] tabular-nums">
                       {product.category} · {product.version}
+                      {hasDiscount && (
+                        <span className="ml-2 text-[#86EFAC]">· {CHRISTMAS_SALE.percent}% kerstkorting</span>
+                      )}
                     </p>
-                    <span className="font-mono text-base font-bold text-[#F4F4F5] tabular-nums shrink-0">
-                      € {activePrice.toFixed(2).replace('.', ',')}
-                    </span>
+                    <div className="flex items-baseline gap-2 shrink-0 tabular-nums font-mono">
+                      {hasDiscount && (
+                        <span className="text-xs text-[#71717A] line-through">
+                          {formatEur(activeBasePrice)}
+                        </span>
+                      )}
+                      <span className="text-base font-bold text-[#FDE68A]">
+                        {formatEur(activePrice)}
+                      </span>
+                    </div>
                   </div>
 
                   <h2 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-[#F4F4F5]">
@@ -116,7 +131,7 @@ export function RemakesPage({
                             : 'text-[#8E8E98] hover:text-[#E4E4E7]'
                         }`}
                       >
-                        Locked · € {product.priceEscrow.toFixed(2).replace('.', ',')}
+                        Locked · {formatEur(lockedPrice)}
                       </button>
                       <button
                         type="button"
@@ -129,7 +144,7 @@ export function RemakesPage({
                             : 'text-[#8E8E98] hover:text-[#E4E4E7]'
                         }`}
                       >
-                        Unlocked · € {product.priceOpenSource.toFixed(2).replace('.', ',')}
+                        Unlocked · {formatEur(unlockedPrice)}
                       </button>
                     </div>
 

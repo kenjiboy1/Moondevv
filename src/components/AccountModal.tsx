@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Check, ExternalLink, LogOut, ShieldCheck, Wrench, X } from 'lucide-react';
+import { Copy, Check, Crown, ExternalLink, LogOut, Wrench, X } from 'lucide-react';
 import { DiscordUserProfile } from '../types/moondev';
 
 const DISCORD_BOT_INVITE_URL =
@@ -177,8 +177,10 @@ export function AccountModal({
 
             {user.isOwner && (
               <div className="mt-5 rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 p-4">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#C4B5FD]">
-                  <ShieldCheck className="h-4 w-4" />
+                <div className="flex items-center gap-2.5 text-xs font-semibold text-[#FDE68A]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#FBBF24]">
+                    <Crown className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  </span>
                   <span>Owner toegang actief</span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[#D4D4D8]">

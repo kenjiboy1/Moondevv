@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, Check, Plus, Search, ShoppingCart } from 'lucide-react';
 import { Framework, PageRoute, ScriptCategory, ScriptProduct } from '../types/moondev';
+import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
 
 interface ScriptsPageProps {
   scripts: ScriptProduct[];
@@ -246,11 +247,16 @@ export function ScriptsPage({
                     <p className="font-mono text-[11px] text-[#8E8E98] tabular-nums truncate">
                       {script.category} · {script.version}
                     </p>
-                    <span className="font-mono text-sm font-semibold text-[#F4F4F5] tabular-nums whitespace-nowrap shrink-0">
-                      {script.priceEscrow === 0
-                        ? 'Gratis'
-                        : `€ ${script.priceEscrow.toFixed(2).replace('.', ',')}`}
-                    </span>
+                    <div className="flex items-baseline gap-1.5 font-mono tabular-nums whitespace-nowrap shrink-0">
+                      {CHRISTMAS_SALE.enabled && script.priceEscrow > 0 && (
+                        <span className="text-xs text-[#71717A] line-through">
+                          {formatEur(script.priceEscrow)}
+                        </span>
+                      )}
+                      <span className={`text-sm font-semibold ${CHRISTMAS_SALE.enabled && script.priceEscrow > 0 ? 'text-[#FDE68A]' : 'text-[#F4F4F5]'}`}>
+                        {formatEur(getDiscountedPrice(script.priceEscrow))}
+                      </span>
+                    </div>
                   </div>
 
                   <button

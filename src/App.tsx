@@ -15,6 +15,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { Snowfall } from './components/Snowfall';
 import { AccountModal } from './components/AccountModal';
 import { OwnerPanelModal } from './components/OwnerPanelModal';
+import { ChristmasBanner } from './components/ChristmasBanner';
 import { HomePage } from './pages/HomePage';
 import { ScriptsPage } from './pages/ScriptsPage';
 import { ScriptDetailPage } from './pages/ScriptDetailPage';
@@ -27,6 +28,7 @@ const CART_STORAGE_KEY = 'moondev_cart_v1';
 const BG_STORAGE_KEY = 'moondev_bg_mode_v1';
 const SNOW_STORAGE_KEY = 'moondev_snow_v1';
 const LOCAL_PRODUCTS_KEY = 'moondev_local_products_v1';
+const XMAS_DISMISS_KEY = 'moondev_xmas_banner_dismissed_v1';
 
 const FALLBACK_PRODUCTS: ScriptProduct[] = [...SCRIPTS, ...REMAKES];
 
@@ -87,6 +89,13 @@ export default function App() {
   const [snowEnabled, setSnowEnabled] = useState<boolean>(() =>
     loadJson<boolean>(SNOW_STORAGE_KEY, true)
   );
+  const [xmasBannerOpen, setXmasBannerOpen] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem(XMAS_DISMISS_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [toast, setToast] = useState<string | null>(null);
 
   const fetchAuthStatus = useCallback(async () => {
@@ -283,12 +292,30 @@ export default function App() {
           className={`h-full w-full object-cover object-center transition-opacity duration-300 ${bgImageClass}`}
         />
         <div className={`absolute inset-0 transition-colors duration-300 ${scrimClass}`} />
+        {/* Subtle winter pine & crimson holiday ambient glow */}
+        <div
+          className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(185,28,28,0.12),transparent_48%),radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.10),transparent_48%)]"
+          aria-hidden="true"
+        />
       </div>
 
       {/* Animated snowfall layer */}
       <Snowfall enabled={snowEnabled} />
 
       <div className="relative z-10 flex min-h-screen flex-col">
+        {xmasBannerOpen && (
+          <ChristmasBanner
+            onNavigate={navigate}
+            onDismiss={() => {
+              setXmasBannerOpen(false);
+              try {
+                window.sessionStorage.setItem(XMAS_DISMISS_KEY, '1');
+              } catch {
+                // Ignore sessionStorage error
+              }
+            }}
+          />
+        )}
         <Navbar
           route={route}
           cartCount={cart.length}

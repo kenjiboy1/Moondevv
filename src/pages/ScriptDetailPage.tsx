@@ -3,6 +3,7 @@ import { ArrowLeft, Check, ShoppingCart } from 'lucide-react';
 import { Framework, LicenseType, PageRoute, ScriptProduct } from '../types/moondev';
 import { CodeBlock } from '../components/CodeBlock';
 import { ScriptPreviewMockup } from '../components/ScriptPreviewMockup';
+import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
 
 interface ScriptDetailPageProps {
   script: ScriptProduct;
@@ -22,8 +23,10 @@ export function ScriptDetailPage({
   const [license, setLicense] = useState<LicenseType>('escrow');
   const [framework, setFramework] = useState<Framework>(script.frameworks[0]);
 
-  const activePrice =
+  const basePrice =
     license === 'opensource' ? script.priceOpenSource : script.priceEscrow;
+  const activePrice = getDiscountedPrice(basePrice);
+  const hasDiscount = CHRISTMAS_SALE.enabled && basePrice > 0;
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-10 lg:py-14">
@@ -120,9 +123,23 @@ export function ScriptDetailPage({
               <span className="text-sm text-[#A1A1AA]">
                 {activePrice === 0 ? 'Licentie' : license === 'opensource' ? 'Open Source' : 'Cfx.re Escrow'}
               </span>
-              <span className="font-mono text-2xl font-bold text-[#F4F4F5] tabular-nums">
-                {activePrice === 0 ? 'Gratis' : `€ ${activePrice.toFixed(2).replace('.', ',')}`}
-              </span>
+              <div className="flex flex-col items-end font-mono tabular-nums">
+                <div className="flex items-baseline gap-2">
+                  {hasDiscount && (
+                    <span className="text-sm text-[#71717A] line-through">
+                      {formatEur(basePrice)}
+                    </span>
+                  )}
+                  <span className={`text-2xl font-bold ${hasDiscount ? 'text-[#FDE68A]' : 'text-[#F4F4F5]'}`}>
+                    {formatEur(activePrice)}
+                  </span>
+                </div>
+                {hasDiscount && (
+                  <span className="mt-0.5 text-[11px] font-medium text-[#86EFAC]">
+                    {CHRISTMAS_SALE.percent}% kerstkorting ({CHRISTMAS_SALE.code})
+                  </span>
+                )}
+              </div>
             </div>
 
             {script.priceEscrow > 0 && (

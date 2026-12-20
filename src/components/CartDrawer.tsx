@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Copy, ShoppingCart, Trash2, X } from 'lucide-react';
 import { CartItem, LicenseType, PageRoute, ScriptProduct } from '../types/moondev';
+import { CHRISTMAS_SALE, formatEur, getDiscountedPrice } from '../utils/christmasSale';
 
 interface CartDrawerProps {
   open: boolean;
@@ -11,12 +12,6 @@ interface CartDrawerProps {
   onRemove: (scriptId: string) => void;
   onClear: () => void;
   onNavigate: (route: PageRoute, slug?: string) => void;
-}
-
-function formatEur(value: number) {
-  return value === 0
-    ? 'Gratis'
-    : `€ ${value.toFixed(2).replace('.', ',')}`;
 }
 
 export function CartDrawer({
@@ -37,17 +32,20 @@ export function CartDrawer({
     .map((item) => {
       const script = products.find((s) => s.id === item.scriptId);
       if (!script) return null;
-      const unitPrice =
+      const basePrice =
         item.license === 'opensource' ? script.priceOpenSource : script.priceEscrow;
-      return { item, script, unitPrice };
+      const unitPrice = getDiscountedPrice(basePrice);
+      return { item, script, basePrice, unitPrice };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  const paidCount = enriched.filter((e) => e.unitPrice > 0).length;
-  const subtotal = enriched.reduce((sum, e) => sum + e.unitPrice, 0);
+  const paidCount = enriched.filter((e) => e.basePrice > 0).length;
+  const originalSubtotal = enriched.reduce((sum, e) => sum + e.basePrice, 0);
+  const christmasSubtotal = enriched.reduce((sum, e) => sum + e.unitPrice, 0);
+  const christmasSavings = Math.max(0, Math.round((originalSubtotal - christmasSubtotal) * 100) / 100);
   const discountRate = paidCount >= 3 ? 0.15 : paidCount === 2 ? 0.1 : 0;
-  const discountAmount = subtotal * discountRate;
-  const total = subtotal - discountAmount;
+  const discountAmount = Math.round(christmasSubtotal * discountRate * 100) / 100;
+  const total = Math.max(0, Math.round((christmasSubtotal - discountAmount) * 100) / 100);
 
   const handleCopySummary = async () => {
     const lines = [
@@ -66,6 +64,9 @@ export function CartDrawer({
         return `${script.name} (${script.resourceName}) · ${licenseLabel} · ${item.framework} · ${formatEur(unitPrice)}`;
       }),
       '-------------------------------',
+      christmasSavings > 0
+        ? `Kerstkorting (${CHRISTMAS_SALE.code} · ${CHRISTMAS_SALE.percent}%): -${formatEur(christmasSavings)}`
+        : null,
       discountAmount > 0 ? `Bundelkorting (${Math.round(discountRate * 100)}%): -${formatEur(discountAmount)}` : null,
       `Totaal: ${formatEur(total)}`,
     ].filter(Boolean);
@@ -229,8 +230,16 @@ export function CartDrawer({
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-[#A1A1AA]">
                 <span>Subtotaal</span>
-                <span className="font-mono tabular-nums">{formatEur(subtotal)}</span>
+                <span className="font-mono tabular-nums">{formatEur(originalSubtotal)}</span>
               </div>
+              {christmasSavings > 0 && (
+                <div className="flex justify-between text-[#86EFAC]">
+                  <span>
+                    Kerstkorting ({CHRISTMAS_SALE.code} · {CHRISTMAS_SALE.percent}%)
+                  </span>
+                  <span className="font-mono tabular-nums">-{formatEur(christmasSavings)}</span>
+                </div>
+              )}
               {discountAmount > 0 ? (
                 <div className="flex justify-between text-[#22C55E]">
                   <span>Bundelkorting ({Math.round(discountRate * 100)}%)</span>
